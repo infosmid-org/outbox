@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Outbox schema. Applications that manage their schema with Liquibase include this file from
+        their own master changelog:
+
+            <include file="db/changelog/outbox/db.changelog-master.xml"/>
+
+        Alternatively, outbox.schema.initialize=true runs it at startup.
+    -->
+    <include file="001-create-outbox-message-type-table.xml" relativeToChangelogFile="true"/>
+    <include file="002-create-outbox-subscriber-table.xml" relativeToChangelogFile="true"/>
+    <include file="003-create-outbox-message-type-destination-table.xml" relativeToChangelogFile="true"/>
+    <include file="004-create-outbox-message-table.xml" relativeToChangelogFile="true"/>
+    <include file="005-create-outbox-message-property-table.xml" relativeToChangelogFile="true"/>
+    <include file="006-create-outbox-message-type-subscription-table.xml" relativeToChangelogFile="true"/>
+    <include file="007-create-outbox-lease-table.xml" relativeToChangelogFile="true"/>
+    <include file="008-create-outbox-delivery-table.xml" relativeToChangelogFile="true"/>
+    <include file="009-create-outbox-delivery-attempt-table.xml" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="003-create-outbox-message-type-destination-seq" author="aiup">
+        <createSequence sequenceName="outbox_message_type_destination_seq" startValue="1" incrementBy="1"
+                        cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="003-create-outbox-message-type-destination-table" author="aiup">
+        <createTable tableName="outbox_message_type_destination">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_message_type_destination_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_message_type_destination_pk" nullable="false"/>
+            </column>
+            <column name="message_type_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="destination_kind" type="VARCHAR(14)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="destination_name" type="VARCHAR(2048)"/>
+            <column name="subscriber_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deactivated_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="outbox_message_type_destination" baseColumnNames="message_type_id"
+                                 constraintName="outbox_message_type_destination_message_type_id_fk"
+                                 referencedTableName="outbox_message_type" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="outbox_message_type_destination" baseColumnNames="subscriber_id"
+                                 constraintName="outbox_message_type_destination_subscriber_id_fk"
+                                 referencedTableName="outbox_subscriber" referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="003-create-outbox-message-type-destination-checks" author="aiup">
+        <!-- UC-003 BR-001: The kinds of destinations of a message type. -->
+        <sql>ALTER TABLE outbox_message_type_destination
+            ADD CONSTRAINT outbox_message_type_destination_destination_kind_ck
+            CHECK (destination_kind IN ('SNS', 'SQS', 'STREAM', 'RABBITMQ_QUEUE', 'RABBITMQ_TOPIC',
+                                        'INTERNAL_QUEUE', 'INTERNAL_TOPIC'))</sql>
+        <!-- UC-003 BR-001: An internal destination takes no name. -->
+        <sql>ALTER TABLE outbox_message_type_destination
+            ADD CONSTRAINT outbox_message_type_destination_destination_name_ck
+            CHECK (destination_kind NOT IN ('INTERNAL_QUEUE', 'INTERNAL_TOPIC') OR destination_name IS NULL)</sql>
+        <!-- A destination occurs at most once per message type; an empty name is the delivery channel. -->
+        <sql>CREATE UNIQUE INDEX outbox_message_type_destination_uk
+            ON outbox_message_type_destination (message_type_id, destination_kind, COALESCE(destination_name, ''))</sql>
+        <!-- UC-007 BR-007: A message type has one declared internal destination at a time. -->
+        <sql>CREATE UNIQUE INDEX outbox_message_type_destination_internal_uk
+            ON outbox_message_type_destination (message_type_id)
+            WHERE destination_kind IN ('INTERNAL_QUEUE', 'INTERNAL_TOPIC') AND deactivated_at IS NULL</sql>
+        <rollback>
+            <sql>DROP INDEX outbox_message_type_destination_internal_uk</sql>
+            <sql>DROP INDEX outbox_message_type_destination_uk</sql>
+            <sql>ALTER TABLE outbox_message_type_destination
+                DROP CONSTRAINT outbox_message_type_destination_destination_name_ck,
+                DROP CONSTRAINT outbox_message_type_destination_destination_kind_ck</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

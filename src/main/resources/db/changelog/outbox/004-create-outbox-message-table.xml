@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="004-create-outbox-message-table" author="aiup">
+        <createTable tableName="outbox_message">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="outbox_message_pk" nullable="false"/>
+            </column>
+            <column name="message_type_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="correlation_id" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payload" type="JSONB">
+                <constraints nullable="false"/>
+            </column>
+            <column name="size_bytes" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="clock_timestamp()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="outbox_message" baseColumnNames="message_type_id"
+                                 constraintName="outbox_message_message_type_id_fk"
+                                 referencedTableName="outbox_message_type" referencedColumnNames="id"/>
+        <!-- Messages are handed over in the order created_at, then id (UC-002 BR-002). -->
+        <createIndex tableName="outbox_message" indexName="outbox_message_order_idx">
+            <column name="message_type_id"/>
+            <column name="created_at"/>
+            <column name="id"/>
+        </createIndex>
+        <createIndex tableName="outbox_message" indexName="outbox_message_correlation_id_idx">
+            <column name="correlation_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="004-create-outbox-message-checks" author="aiup">
+        <!-- UC-001 BR-011: A message has a size of at least 1 byte. -->
+        <sql>ALTER TABLE outbox_message ADD CONSTRAINT outbox_message_size_bytes_ck CHECK (size_bytes &gt;= 1)</sql>
+        <rollback>
+            <sql>ALTER TABLE outbox_message DROP CONSTRAINT outbox_message_size_bytes_ck</sql>
+        </rollback>
+    </changeSet>
+
+    <!-- C-003: A statement-level trigger wakes the relay workers through LISTEN/NOTIFY. It carries no payload. -->
+    <changeSet id="004-create-outbox-message-notify-function" author="aiup">
+        <sql splitStatements="false"><![CDATA[
+            CREATE OR REPLACE FUNCTION outbox_message_notify() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                PERFORM pg_notify('outbox_message', '');
+                RETURN NULL;
+            END $$
+        ]]></sql>
+        <rollback>
+            <sql>DROP FUNCTION IF EXISTS outbox_message_notify()</sql>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="004-create-outbox-message-notify-trigger" author="aiup">
+        <!-- UC-001 BR-009: PostgreSQL delivers the notification only after the unit of work commits. -->
+        <sql>
+            CREATE TRIGGER outbox_message_notify_trg
+            AFTER INSERT ON outbox_message
+            FOR EACH STATEMENT EXECUTE FUNCTION outbox_message_notify()
+        </sql>
+        <rollback>
+            <sql>DROP TRIGGER IF EXISTS outbox_message_notify_trg ON outbox_message</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

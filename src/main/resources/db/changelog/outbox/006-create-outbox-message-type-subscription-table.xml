@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="006-create-outbox-message-type-subscription-table" author="aiup">
+        <createTable tableName="outbox_message_type_subscription">
+            <column name="subscriber_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="message_type_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="outbox_message_type_subscription" columnNames="subscriber_id, message_type_id"
+                       constraintName="outbox_message_type_subscription_pk"/>
+        <addForeignKeyConstraint baseTableName="outbox_message_type_subscription" baseColumnNames="subscriber_id"
+                                 constraintName="outbox_message_type_subscription_subscriber_id_fk"
+                                 referencedTableName="outbox_subscriber" referencedColumnNames="id"/>
+        <addForeignKeyConstraint baseTableName="outbox_message_type_subscription" baseColumnNames="message_type_id"
+                                 constraintName="outbox_message_type_subscription_message_type_id_fk"
+                                 referencedTableName="outbox_message_type" referencedColumnNames="id"/>
+    </changeSet>
+
+</databaseChangeLog>

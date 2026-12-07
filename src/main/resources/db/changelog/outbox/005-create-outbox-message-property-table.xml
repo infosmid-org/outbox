@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="005-create-outbox-message-property-seq" author="aiup">
+        <createSequence sequenceName="outbox_message_property_seq" startValue="1" incrementBy="1" cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="005-create-outbox-message-property-table" author="aiup">
+        <createTable tableName="outbox_message_property">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_message_property_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_message_property_pk" nullable="false"/>
+            </column>
+            <column name="message_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="value" type="VARCHAR(4000)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!-- The properties go with their message when the purge removes it (UC-006). -->
+        <addForeignKeyConstraint baseTableName="outbox_message_property" baseColumnNames="message_id"
+                                 constraintName="outbox_message_property_message_id_fk"
+                                 referencedTableName="outbox_message" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <!-- UC-001 BR-007: A property name occurs at most once per message. -->
+        <addUniqueConstraint tableName="outbox_message_property" columnNames="message_id, name"
+                             constraintName="outbox_message_property_message_id_name_uk"/>
+    </changeSet>
+
+</databaseChangeLog>

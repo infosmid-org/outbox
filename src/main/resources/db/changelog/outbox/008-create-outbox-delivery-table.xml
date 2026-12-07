@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="008-create-outbox-delivery-seq" author="aiup">
+        <createSequence sequenceName="outbox_delivery_seq" startValue="1" incrementBy="1" cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="008-create-outbox-delivery-table" author="aiup">
+        <createTable tableName="outbox_delivery">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_delivery_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_delivery_pk" nullable="false"/>
+            </column>
+            <column name="message_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subscriber_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="VARCHAR(9)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="retries" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="error" type="VARCHAR(2000)"/>
+            <column name="retry_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state_changed_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!-- The deliveries go with their message when the purge removes it (UC-006). -->
+        <addForeignKeyConstraint baseTableName="outbox_delivery" baseColumnNames="message_id"
+                                 constraintName="outbox_delivery_message_id_fk"
+                                 referencedTableName="outbox_message" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="outbox_delivery" baseColumnNames="subscriber_id"
+                                 constraintName="outbox_delivery_subscriber_id_fk"
+                                 referencedTableName="outbox_subscriber" referencedColumnNames="id"/>
+        <!-- UC-002 BR-008: Each subscriber has its own delivery of a message. -->
+        <addUniqueConstraint tableName="outbox_delivery" columnNames="message_id, subscriber_id"
+                             constraintName="outbox_delivery_message_id_subscriber_id_uk"/>
+        <createIndex tableName="outbox_delivery" indexName="outbox_delivery_subscriber_id_state_idx">
+            <column name="subscriber_id"/>
+            <column name="state"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="008-create-outbox-delivery-checks" author="aiup">
+        <!-- UC-002 BR-005: The delivery states. -->
+        <sql>ALTER TABLE outbox_delivery ADD CONSTRAINT outbox_delivery_state_ck
+            CHECK (state IN ('Pending', 'Retry', 'Complete', 'Failed', 'Discarded'))</sql>
+        <sql>ALTER TABLE outbox_delivery ADD CONSTRAINT outbox_delivery_retries_ck CHECK (retries &gt;= 0)</sql>
+        <!-- UC-002 BR-007: A delivery has a retry time only while it is in Retry. -->
+        <sql>ALTER TABLE outbox_delivery ADD CONSTRAINT outbox_delivery_retry_at_ck
+            CHECK ((state = 'Retry') = (retry_at IS NOT NULL))</sql>
+        <!-- UC-002 BR-009: A delivery in Retry, Failed, or Discarded has an error. -->
+        <sql>ALTER TABLE outbox_delivery ADD CONSTRAINT outbox_delivery_error_ck
+            CHECK (state NOT IN ('Retry', 'Failed', 'Discarded') OR error IS NOT NULL)</sql>
+        <sql>ALTER TABLE outbox_delivery ADD CONSTRAINT outbox_delivery_state_changed_at_ck
+            CHECK (state_changed_at &gt;= created_at)</sql>
+        <rollback>
+            <sql>ALTER TABLE outbox_delivery
+                DROP CONSTRAINT outbox_delivery_state_ck,
+                DROP CONSTRAINT outbox_delivery_retries_ck,
+                DROP CONSTRAINT outbox_delivery_retry_at_ck,
+                DROP CONSTRAINT outbox_delivery_error_ck,
+                DROP CONSTRAINT outbox_delivery_state_changed_at_ck</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

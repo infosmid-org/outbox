@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="001-create-outbox-message-type-seq" author="aiup">
+        <createSequence sequenceName="outbox_message_type_seq" startValue="1" incrementBy="1" cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="001-create-outbox-message-type-table" author="aiup">
+        <createTable tableName="outbox_message_type">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_message_type_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_message_type_pk" nullable="false"/>
+            </column>
+            <column name="message_type" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="owner" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="delivery_channel" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="destination_type" type="VARCHAR(4000)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="retention_days" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="retry_delay_ms" type="INTEGER"/>
+            <column name="max_retry_delay_ms" type="INTEGER"/>
+            <column name="max_retries" type="INTEGER"/>
+            <column name="message_size_limit_bytes" type="INTEGER"/>
+            <column name="reply_size_limit_bytes" type="INTEGER"/>
+            <column name="broker_timeout_ms" type="INTEGER"/>
+            <column name="deactivated_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <!-- UC-005 BR-002: The name of a message type is unique in the message registry. -->
+        <addUniqueConstraint tableName="outbox_message_type" columnNames="message_type"
+                             constraintName="outbox_message_type_message_type_uk"/>
+    </changeSet>
+
+    <changeSet id="001-create-outbox-message-type-checks" author="aiup">
+        <!-- UC-005 BR-004: The retention period is a whole number of days, at least 1. -->
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_retention_days_ck
+            CHECK (retention_days &gt;= 1)</sql>
+        <!-- UC-005 BR-005: The retry delays are at least 1 and the maximum retries at least 0. -->
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_retry_delay_ms_ck
+            CHECK (retry_delay_ms IS NULL OR retry_delay_ms &gt;= 1)</sql>
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_max_retry_delay_ms_ck
+            CHECK (max_retry_delay_ms IS NULL OR max_retry_delay_ms &gt;= 1)</sql>
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_max_retries_ck
+            CHECK (max_retries IS NULL OR max_retries &gt;= 0)</sql>
+        <!-- UC-005 BR-005: The maximum retry delay is not smaller than the retry delay. -->
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_retry_delay_order_ck
+            CHECK (retry_delay_ms IS NULL OR max_retry_delay_ms IS NULL OR max_retry_delay_ms &gt;= retry_delay_ms)</sql>
+        <!-- UC-005 BR-005: The size limits and the broker timeout are at least 1. -->
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_message_size_limit_bytes_ck
+            CHECK (message_size_limit_bytes IS NULL OR message_size_limit_bytes &gt;= 1)</sql>
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_reply_size_limit_bytes_ck
+            CHECK (reply_size_limit_bytes IS NULL OR reply_size_limit_bytes &gt;= 1)</sql>
+        <sql>ALTER TABLE outbox_message_type ADD CONSTRAINT outbox_message_type_broker_timeout_ms_ck
+            CHECK (broker_timeout_ms IS NULL OR broker_timeout_ms &gt;= 1)</sql>
+        <rollback>
+            <sql>ALTER TABLE outbox_message_type
+                DROP CONSTRAINT outbox_message_type_retention_days_ck,
+                DROP CONSTRAINT outbox_message_type_retry_delay_ms_ck,
+                DROP CONSTRAINT outbox_message_type_max_retry_delay_ms_ck,
+                DROP CONSTRAINT outbox_message_type_max_retries_ck,
+                DROP CONSTRAINT outbox_message_type_retry_delay_order_ck,
+                DROP CONSTRAINT outbox_message_type_message_size_limit_bytes_ck,
+                DROP CONSTRAINT outbox_message_type_reply_size_limit_bytes_ck,
+                DROP CONSTRAINT outbox_message_type_broker_timeout_ms_ck</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

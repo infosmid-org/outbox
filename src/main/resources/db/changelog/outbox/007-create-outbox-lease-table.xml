@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="007-create-outbox-lease-table" author="aiup">
+        <createTable tableName="outbox_lease">
+            <column name="subscriber_id" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="outbox_lease_pk" nullable="false"/>
+            </column>
+            <column name="owner" type="VARCHAR(255)"/>
+            <column name="epoch" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="lease_until" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="outbox_lease" baseColumnNames="subscriber_id"
+                                 constraintName="outbox_lease_subscriber_id_fk"
+                                 referencedTableName="outbox_subscriber" referencedColumnNames="id"/>
+    </changeSet>
+
+    <changeSet id="007-create-outbox-lease-checks" author="aiup">
+        <sql>ALTER TABLE outbox_lease ADD CONSTRAINT outbox_lease_epoch_ck CHECK (epoch &gt;= 0)</sql>
+        <rollback>
+            <sql>ALTER TABLE outbox_lease DROP CONSTRAINT outbox_lease_epoch_ck</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

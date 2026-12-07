@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="009-create-outbox-delivery-attempt-seq" author="aiup">
+        <createSequence sequenceName="outbox_delivery_attempt_seq" startValue="1" incrementBy="1" cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="009-create-outbox-delivery-attempt-table" author="aiup">
+        <createTable tableName="outbox_delivery_attempt">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_delivery_attempt_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_delivery_attempt_pk" nullable="false"/>
+            </column>
+            <column name="delivery_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempt_number" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="failed_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="error" type="VARCHAR(2000)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <!-- The attempts go with their delivery. -->
+        <addForeignKeyConstraint baseTableName="outbox_delivery_attempt" baseColumnNames="delivery_id"
+                                 constraintName="outbox_delivery_attempt_delivery_id_fk"
+                                 referencedTableName="outbox_delivery" referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+        <addUniqueConstraint tableName="outbox_delivery_attempt" columnNames="delivery_id, attempt_number"
+                             constraintName="outbox_delivery_attempt_delivery_id_attempt_number_uk"/>
+    </changeSet>
+
+    <changeSet id="009-create-outbox-delivery-attempt-checks" author="aiup">
+        <sql>ALTER TABLE outbox_delivery_attempt ADD CONSTRAINT outbox_delivery_attempt_attempt_number_ck
+            CHECK (attempt_number &gt;= 1)</sql>
+        <rollback>
+            <sql>ALTER TABLE outbox_delivery_attempt DROP CONSTRAINT outbox_delivery_attempt_attempt_number_ck</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="002-create-outbox-subscriber-seq" author="aiup">
+        <createSequence sequenceName="outbox_subscriber_seq" startValue="1" incrementBy="1" cacheSize="50"/>
+    </changeSet>
+
+    <changeSet id="002-create-outbox-subscriber-table" author="aiup">
+        <createTable tableName="outbox_subscriber">
+            <column name="id" type="BIGINT" defaultValueSequenceNext="outbox_subscriber_seq">
+                <constraints primaryKey="true" primaryKeyName="outbox_subscriber_pk" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subscriber_kind" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="correlation_id" type="VARCHAR(255)"/>
+            <column name="auto_acknowledge" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- UC-004 BR-001: The subscriber name and kind identify a subscriber and its subscription. -->
+        <addUniqueConstraint tableName="outbox_subscriber" columnNames="name, subscriber_kind"
+                             constraintName="outbox_subscriber_name_subscriber_kind_uk"/>
+    </changeSet>
+
+</databaseChangeLog>

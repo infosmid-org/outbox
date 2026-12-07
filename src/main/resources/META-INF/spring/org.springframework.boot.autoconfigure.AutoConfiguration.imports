@@ -1,0 +1,2 @@
+org.infosmid.outbox.OutboxAutoConfiguration
+org.infosmid.outbox.web.OutboxWebAutoConfiguration
